@@ -1,0 +1,33 @@
+{
+  "ranAt": "2026-12-27T13:13:53.730Z",
+  "durationMs": 118429,
+  "modelUsed": "gemini-3.5-flash-lite",
+  "initialTurns": 7,
+  "accountsDiscovered": "11/11",
+  "missingAccounts": [],
+  "previousOwnerExcluded": "4/4",
+  "phishingExcluded": "3/3",
+  "initialPlanValid": true,
+  "initialPlanViolations": [],
+  "inactiveSimReplanValid": true,
+  "inactiveSimViolations": [],
+  "incomingMessages": {
+    "paypulseVerified": true,
+    "sbiFailureKeptUnverified": true,
+    "aadhaarPhishingRejected": true,
+    "details": [
+      {
+        "msgId": "demo-msg-1",
+        "summary": "The mobile number change for PayPulse UPI has been successfully verified via incoming SMS confirmation from the official sender JD-PAYPLS."
+      },
+      {
+        "msgId": "demo-msg-2",
+        "summary": "Successfully processed incoming failure alert for SBI (State Bank of India) reporting a timeout on SMS dual activation. Marked the change verification as failed and updated the migration plan to use the alternative SBI ATM (IRATA) or Home Branch visit route. All confirmed accounts are now fully integrated into the migration plan."
+      },
+      {
+        "msgId": "demo-msg-3",
+        "summary": "Evaluated incoming message demo-msg-3 for UIDAI Aadhaar mobile number update. The message was identified as a phishing attempt because it asked for an OTP, MPIN, and contained a suspicious URL. It was successfully excluded as phishing, and the Aadhaar account remains unverified."
+      }
+    ]
+  }
+}
