@@ -848,8 +848,12 @@ export function executeToolCall(
           return { state, traceEvents, result: { ok: false, error: err } };
         }
 
+        const trulyUnresolved = args.unresolved.filter(
+          (u) => !state.plan.some((p) => p.accountId === u.accountId)
+        );
+
         // Update any explicitly unresolved accounts
-        for (const u of args.unresolved) {
+        for (const u of trulyUnresolved) {
           const acc = state.accounts.find((a) => a.id === u.accountId);
           if (acc && acc.status !== "verified" && acc.status !== "confirmed_by_user") {
             acc.status = "unresolved";
@@ -858,7 +862,7 @@ export function executeToolCall(
         }
 
         state.finishSummary = args.summary;
-        state.unresolvedItems = args.unresolved;
+        state.unresolvedItems = trulyUnresolved;
         state.agentStatus = "finished";
 
         traceEvents.push(

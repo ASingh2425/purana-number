@@ -329,9 +329,7 @@ export function PuranaApp() {
       (a) => a.status === "verified" || a.status === "confirmed_by_user"
     ).length || 0;
   const requiredCount =
-    caseState?.accounts.filter(
-      (a) => a.confidence !== "low" && a.status !== "unresolved"
-    ).length || 0;
+    caseState?.accounts.filter((a) => a.confidence !== "low").length || 0;
 
   // === SCREEN A: START ===
   if (!caseState) {

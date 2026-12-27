@@ -285,8 +285,7 @@ export function isGiveUpOldSimBlocked(state: CaseState): {
     (a) =>
       a.confidence !== "low" &&
       a.status !== "verified" &&
-      a.status !== "confirmed_by_user" &&
-      a.status !== "unresolved"
+      a.status !== "confirmed_by_user"
   );
 
   return {
