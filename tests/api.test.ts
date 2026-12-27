@@ -13,6 +13,16 @@ describe("API request validation and tool error recovery", () => {
     expect(parsed.success).toBe(true);
   });
 
+  it("accepts a 3000-character instructionHint in AgentStepRequestSchema", () => {
+    const sample = createSampleCaseState();
+    const parsed = AgentStepRequestSchema.safeParse({
+      caseState: sample,
+      history: [],
+      instructionHint: "x".repeat(3000),
+    });
+    expect(parsed.success).toBe(true);
+  });
+
   it("returns tool errors gracefully so the model can correct itself", () => {
     const sample = createSampleCaseState();
     const badExclude = executeToolCall(

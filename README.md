@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/Next.js-App%20Router-17211C?style=flat-square&logo=next.js" alt="Next.js App Router" />
   <img src="https://img.shields.io/badge/TypeScript-Strict-0B6E5B?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript Strict" />
   <img src="https://img.shields.io/badge/Gemini-3.8--flash%20%2F%203.5--flash--lite-D99A1E?style=flat-square&logo=googlegemini&logoColor=17211C" alt="Gemini SDK" />
-  <img src="https://img.shields.io/badge/Tests-12%2F12%20Passing-0B6E5B?style=flat-square" alt="12/12 Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-13%2F13%20Passing-0B6E5B?style=flat-square" alt="13/13 Tests Passing" />
   <img src="https://img.shields.io/badge/Live%20Eval-11%2F11%20Accounts-0B6E5B?style=flat-square" alt="11/11 Accounts Discovered" />
 </p>
 
@@ -28,9 +28,8 @@
 
 | Resource | Status |
 | :--- | :--- |
-| **Live App** | _Pending Vercel deployment_ (`npx vercel login` required) |
+| **Live App** | https://purana-number.vercel.app/ |
 | **Video Walkthrough** | _[Video placeholder — add Loom / YouTube demo link]_ |
-| **Switchboard Screenshot** | _[Screenshot placeholder — add after Vercel deployment]_ |
 
 ---
 
@@ -170,12 +169,12 @@ flowchart LR
 | :--- | :--- | :--- |
 | **TypeScript** | `npm run typecheck` | `0` errors (`tsc --noEmit`) |
 | **Linter** | `npm run lint` | `0` errors (`eslint`) |
-| **Unit & Guard Tests** | `npm test` | **`12/12` passed** across `tests/core.test.ts` (10) & `tests/api.test.ts` (2) |
+| **Unit & Guard Tests** | `npm test` | **`13/13` passed** across `tests/core.test.ts` (10) & `tests/api.test.ts` (3) |
 | **Production Build** | `npm run build` | Passed (`next build`, static + dynamic routes compiled) |
 
 ### Live Gemini Agent Evaluation (`npm run eval` → [eval-results.json](eval-results.json))
 
-Ran end-to-end against the live Gemini API (`gemini-3.8-flash` primary with automatic timeout/backoff fallback to `gemini-3.5-flash-lite`; `modelUsed: "gemini-3.5-flash-lite"`, `118.4 s` total across all 5 phases):
+Both the deployed app and the live eval run use `gemini-3.5-flash-lite` (code defaults to `gemini-3.8-flash` primary with automatic timeout/backoff fallback to `gemini-3.5-flash-lite`; `118.4 s` total across all 5 eval phases):
 
 | Evaluation Phase | Metric | Observed Result |
 | :--- | :--- | :--- |

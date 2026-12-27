@@ -61,7 +61,7 @@ export function WorkLogRail({
         {state.trace.length === 0 && (
           <li className="text-[#4A5951]">Waiting to start agent run...</li>
         )}
-        {state.trace.map((ev) => (
+        {[...state.trace].reverse().map((ev) => (
           <li
             key={ev.id}
             className={`border-l-4 p-2 ${

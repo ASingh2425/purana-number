@@ -377,6 +377,15 @@ export function PuranaApp() {
               >
                 {copy.useExport}
               </button>
+              {hasRecordedRun() && (
+                <button
+                  type="button"
+                  onClick={startRecordedRun}
+                  className="min-h-[48px] border border-[#17211C] bg-[#F5F7F4] px-5 py-3 text-base font-bold text-[#17211C] hover:bg-[#B8C4BA]"
+                >
+                  {copy.watchRecorded}
+                </button>
+              )}
               {savedExists && (
                 <button
                   type="button"

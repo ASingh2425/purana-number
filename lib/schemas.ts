@@ -225,5 +225,5 @@ export const AgentStepRequestSchema = z.object({
   caseState: CaseStateSchema,
   history: z.array(z.unknown()).max(40),
   userAnswer: z.string().optional(),
-  instructionHint: z.string().max(400).optional(),
+  instructionHint: z.string().max(8000).optional(),
 });
