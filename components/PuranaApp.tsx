@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createSampleCaseState, getNextDemoMessage } from "@/data/sampleCase";
 import { UI_COPY, type Lang } from "@/lib/i18n";
 import { getRecordedRun, hasRecordedRun } from "@/lib/recordedRun";
+import { postAgentStep } from "@/lib/stepClient";
 import type { CaseState } from "@/lib/types";
 import { AccountDetailPanel } from "./AccountDetailPanel";
 import { HandoverView } from "./HandoverView";
@@ -49,6 +50,9 @@ export function PuranaApp() {
   const [isBusy, setIsBusy] = useState(false);
   const [modelUsed, setModelUsed] = useState<string | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
+  const [retryNotice, setRetryNotice] = useState<string | null>(null);
+  // What the agent was last told, kept until a step succeeds so Resume can resend it.
+  const pendingInputRef = useRef<{ userAnswer?: string; instructionHint?: string }>({});
   const [isOffline, setIsOffline] = useState(false);
 
   const historyRef = useRef<unknown[]>([]);
@@ -107,27 +111,31 @@ export function PuranaApp() {
 
       let userAnswer = options?.userAnswer;
       let instructionHint = options?.instructionHint;
+      pendingInputRef.current = { userAnswer, instructionHint };
 
       try {
         while (!abortRef.current) {
-          const res = await fetch("/api/agent/step", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
+          const data = await postAgentStep(
+            {
               caseState: currentState,
               history: historyRef.current,
               userAnswer,
               instructionHint,
-            }),
-          });
+            },
+            {
+              isAborted: () => abortRef.current,
+              onRetry: (attempt, total, delayMs) =>
+                setRetryNotice(
+                  `The AI service is busy. Trying again in ${delayMs / 1000} seconds (${attempt} of ${total}). Nothing is lost.`
+                ),
+            }
+          );
+          setRetryNotice(null);
+          if (!data || abortRef.current) return;
 
           userAnswer = undefined;
           instructionHint = undefined;
-
-          const data = await res.json();
-          if (!res.ok) {
-            throw new Error(data.error || `Request failed (${res.status})`);
-          }
+          pendingInputRef.current = {};
 
           currentState = data.caseState as CaseState;
           historyRef.current = Array.isArray(data.history) ? data.history : [];
@@ -143,6 +151,7 @@ export function PuranaApp() {
           }
         }
       } catch (err) {
+        if (abortRef.current) return;
         const msg =
           err instanceof Error ? err.message : "Agent run interrupted.";
         setRunError(msg);
@@ -151,7 +160,9 @@ export function PuranaApp() {
           agentStatus: "error",
         });
       } finally {
-        setIsBusy(false);
+        setRetryNotice(null);
+        // An aborted run has handed the screen to a replay or a deleted case.
+        if (!abortRef.current) setIsBusy(false);
       }
     },
     [selectedAccountId]
@@ -203,11 +214,13 @@ export function PuranaApp() {
 
   const handleResume = () => {
     if (!caseState || isBusy) return;
+    const pending = pendingInputRef.current;
     const hint =
-      historyRef.current.length === 0
+      pending.instructionHint ??
+      (historyRef.current.length === 0
         ? `Resume the case from current state: ${caseState.accounts.length} accounts recorded, oldSimStatus=${caseState.oldSimStatus}, planSteps=${caseState.plan.length}. Inspect remaining items, ensure plan & drafts are valid, and finish.`
-        : undefined;
-    void runLoop(caseState, { instructionHint: hint });
+        : undefined);
+    void runLoop(caseState, { userAnswer: pending.userAnswer, instructionHint: hint });
   };
 
   const handleSimStopsWorking = () => {
@@ -314,6 +327,7 @@ export function PuranaApp() {
     abortRef.current = true;
     saveCase(null);
     historyRef.current = [];
+    pendingInputRef.current = {};
     setCaseState(null);
     setSavedExists(false);
     setSelectedAccountId(null);
@@ -519,6 +533,15 @@ export function PuranaApp() {
 
       <main className="mx-auto max-w-7xl px-3 py-4 md:px-6">
         {/* Error Banner with Resume + Recorded Fallback */}
+        {retryNotice && (
+          <div
+            role="status"
+            className="mb-4 border-2 border-[#D99A1E] bg-white p-3 text-sm font-semibold"
+          >
+            {retryNotice}
+          </div>
+        )}
+
         {runError && (
           <div
             role="alert"
