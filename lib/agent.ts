@@ -106,7 +106,10 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): P
   }
 }
 
-async function callModelWithRetryAndFallback(
+// Stay inside the 60 s function limit, leaving time to run tools and respond.
+const MODEL_BUDGET_MS = 50_000;
+
+export async function callModelWithRetryAndFallback(
   ai: GoogleGenAI,
   contents: Content[],
   systemInstruction: string
@@ -119,15 +122,19 @@ async function callModelWithRetryAndFallback(
   const fallback = getFallbackModel();
   const modelsToTry = primary === fallback ? [primary] : [primary, fallback];
 
+  const deadline = Date.now() + MODEL_BUDGET_MS;
   let lastError: unknown;
 
   for (let mIdx = 0; mIdx < modelsToTry.length; mIdx += 1) {
     const model = modelsToTry[mIdx]!;
     const isFallback = mIdx > 0;
-    const maxAttempts = isFallback ? 4 : 2;
+    const isLastModel = mIdx === modelsToTry.length - 1;
+    const maxAttempts = isLastModel ? 4 : 2;
     const timeoutMs = isFallback ? 20_000 : 18_000;
 
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      const remainingMs = deadline - Date.now();
+      if (remainingMs < 3_000) break;
       try {
         const response = await withTimeout(
           ai.models.generateContent({
@@ -139,7 +146,7 @@ async function callModelWithRetryAndFallback(
               temperature: 0.2,
             },
           }),
-          timeoutMs,
+          Math.min(timeoutMs, remainingMs),
           model
         );
         return {
@@ -153,7 +160,7 @@ async function callModelWithRetryAndFallback(
           throw err;
         }
         // If primary timed out, immediately switch to fallback instead of waiting again
-        if (!isFallback && /timed out/i.test(err instanceof Error ? err.message : "")) {
+        if (!isLastModel && /timed out/i.test(err instanceof Error ? err.message : "")) {
           break;
         }
         if (attempt < maxAttempts - 1) {

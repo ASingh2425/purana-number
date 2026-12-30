@@ -3,6 +3,7 @@ import type { Content } from "@google/genai";
 import { runAgentStep } from "@/lib/agent";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { AgentStepRequestSchema } from "@/lib/schemas";
+import { toPublicError } from "@/lib/upstreamErrors";
 
 export const maxDuration = 60;
 
@@ -82,20 +83,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(result, { status: 200 });
   } catch (error) {
-    const errMessage =
-      error instanceof Error ? error.message : "Agent step failed.";
-    const isRateLimit = /\b(429|rate limit|RESOURCE_EXHAUSTED)\b/i.test(
-      errMessage
-    );
-
-    return NextResponse.json(
-      {
-        error: isRateLimit
-          ? "Gemini API rate limit reached. Try resuming shortly or watch the recorded run."
-          : errMessage,
-        code: isRateLimit ? "UPSTREAM_RATE_LIMIT" : "AGENT_ERROR",
-      },
-      { status: isRateLimit ? 429 : 500 }
-    );
+    console.error("Agent step failed:", error instanceof Error ? error.message : "unknown");
+    const { status, ...body } = toPublicError(error);
+    return NextResponse.json(body, { status });
   }
 }
