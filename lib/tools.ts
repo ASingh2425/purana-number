@@ -1,5 +1,13 @@
 import { Type, type FunctionDeclaration } from "@google/genai";
+import { ZodError } from "zod";
 import { lookupRoute } from "./routes";
+import {
+  findDoneClaim,
+  findUnfinishedWork,
+  mayStillRetry,
+  mergePlan,
+  NOT_FINISHED_PREFIX,
+} from "./runChecks";
 import {
   AskUserArgsSchema,
   CreateDeadlineArgsSchema,
@@ -140,7 +148,7 @@ export const AGENT_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: "set_plan",
     description:
-      "Set the ordered migration plan. Enforced by strict code rules: old-SIM feasibility, deadlines, dependency cycles, recovery email before dependents, and 'give_up_old_sim' last.",
+      "Set the ordered migration plan. If a plan already exists, you may send only the steps that changed; the rest are kept. Enforced by strict code rules: old-SIM feasibility, deadlines, dependency cycles, recovery email before dependents, and 'give_up_old_sim' last.",
     parameters: {
       type: Type.OBJECT,
       properties: {
@@ -179,7 +187,7 @@ export const AGENT_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: "draft_request",
     description:
-      "Prepare a user-ready request draft (email, branch letter, SMS format, or in-app checklist) for an account. Never sends automatically.",
+      "Prepare a user-ready request draft (email, branch letter, SMS format, or in-app checklist) for an account. Never sends automatically. The user has not done anything yet, so only ask: never say a step was initiated, submitted, updated or completed.",
     parameters: {
       type: Type.OBJECT,
       properties: {
@@ -200,7 +208,7 @@ export const AGENT_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: "create_deadline",
     description:
-      "Create a calendar deadline item for a migration step or SIM cutoff.",
+      "Create a calendar deadline item for a migration step or SIM cutoff. accountId is always required. For the SIM cutoff, use accountId 'give_up_old_sim'.",
     parameters: {
       type: Type.OBJECT,
       properties: {
@@ -509,7 +517,7 @@ export function executeToolCall(
           makeTrace(
             turn,
             "tool_result",
-            `Excluded ${args.messageIds.length} messages (${args.reason})`,
+            `Excluded ${args.messageIds.length} ${args.messageIds.length === 1 ? "message" : "messages"} (${args.reason})`,
             true,
             toolName
           )
@@ -556,7 +564,7 @@ export function executeToolCall(
           result: {
             ok: true,
             service: found.route.service,
-            needsOldSim: found.route.needsOldSim,
+            needsOldSim: args.lineStatus === "active" && found.route.needsOldSim,
             dependsOnEmail: Boolean(found.route.dependsOnEmail),
             recommendedStep: found.recommendedStep,
             sourceUrl: found.route.sourceUrl,
@@ -569,7 +577,8 @@ export function executeToolCall(
 
       case "set_plan": {
         const args = SetPlanArgsSchema.parse(rawArgs);
-        const validation = validatePlan(args.steps, state);
+        const steps = mergePlan(state.plan, args.steps);
+        const validation = validatePlan(steps, state);
         if (!validation.valid) {
           const summary = `Plan rejected: ${validation.violations[0]}`;
           traceEvents.push(
@@ -593,7 +602,7 @@ export function executeToolCall(
           };
         }
 
-        state.plan = args.steps;
+        state.plan = steps;
         if (!state.planCreatedAt) {
           state.planCreatedAt = new Date().toISOString();
         }
@@ -602,7 +611,7 @@ export function executeToolCall(
           makeTrace(
             turn,
             "tool_result",
-            `Saved migration plan (${args.steps.length} steps)`,
+            `Saved migration plan (${steps.length} steps)`,
             true,
             toolName
           )
@@ -613,7 +622,7 @@ export function executeToolCall(
           traceEvents,
           result: {
             ok: true,
-            stepCount: args.steps.length,
+            stepCount: steps.length,
             planCreatedAt: state.planCreatedAt,
           },
         };
@@ -638,6 +647,28 @@ export function executeToolCall(
             makeTrace(turn, "validation_error", err, false, toolName)
           );
           return { state, traceEvents, result: { ok: false, error: err } };
+        }
+
+        const claim = findDoneClaim(args.body);
+        if (claim) {
+          traceEvents.push(
+            makeTrace(
+              turn,
+              "validation_error",
+              `Draft for ${acc.service} rejected: it says something is done that nobody has done.`,
+              false,
+              toolName,
+              claim
+            )
+          );
+          return {
+            state,
+            traceEvents,
+            result: {
+              ok: false,
+              error: `The user has not done anything yet. Rewrite this sentence as a request: "${claim}"`,
+            },
+          };
         }
 
         const existingDraftIdx = state.drafts.findIndex(
@@ -790,7 +821,10 @@ export function executeToolCall(
         if (check.resultingStatus) {
           acc.status = check.resultingStatus;
         }
-        acc.verificationReason = args.reason;
+        // A fake or unclear message says nothing about the account itself.
+        if (args.verdict === "verified" || args.verdict === "failed") {
+          acc.verificationReason = args.reason;
+        }
         if (args.verdict === "verified") {
           acc.verifiedMessageId = args.messageId;
         }
@@ -848,6 +882,23 @@ export function executeToolCall(
           return { state, traceEvents, result: { ok: false, error: err } };
         }
 
+        const unfinished = findUnfinishedWork(state);
+        if (unfinished.length > 0 && mayStillRetry(state)) {
+          const err = `${NOT_FINISHED_PREFIX} ${unfinished.join(" ")}`;
+          traceEvents.push(
+            makeTrace(turn, "validation_error", err, false, toolName)
+          );
+          return {
+            state,
+            traceEvents,
+            result: {
+              ok: false,
+              error: `${err} Fix this first, then call finish again. Do not say it was done unless it was.`,
+            },
+          };
+        }
+        const summary = [args.summary, ...unfinished].join(" ");
+
         const trulyUnresolved = args.unresolved.filter(
           (u) => !state.plan.some((p) => p.accountId === u.accountId)
         );
@@ -861,12 +912,12 @@ export function executeToolCall(
           }
         }
 
-        state.finishSummary = args.summary;
+        state.finishSummary = summary;
         state.unresolvedItems = trulyUnresolved;
         state.agentStatus = "finished";
 
         traceEvents.push(
-          makeTrace(turn, "tool_result", `Case run finished: ${args.summary}`, true, toolName)
+          makeTrace(turn, "tool_result", `Case run finished: ${summary}`, true, toolName)
         );
 
         return {
@@ -886,13 +937,19 @@ export function executeToolCall(
       }
     }
   } catch (error) {
+    const badFields =
+      error instanceof ZodError
+        ? Array.from(new Set(error.issues.map((i) => i.path.join(".") || "arguments")))
+        : [];
     const errMsg =
-      error instanceof Error ? error.message : "Invalid tool arguments.";
+      badFields.length > 0
+        ? `missing or invalid ${badFields.join(", ")}`
+        : "invalid arguments";
     traceEvents.push(
       makeTrace(
         turn,
         "validation_error",
-        `${toolName} argument error: ${errMsg}`,
+        `${toolName} was not run: ${errMsg}.`,
         false,
         toolName
       )
@@ -900,7 +957,7 @@ export function executeToolCall(
     return {
       state,
       traceEvents,
-      result: { ok: false, error: errMsg },
+      result: { ok: false, error: `${toolName} was not run: ${errMsg}. Send it again with every required field.` },
     };
   }
 }
