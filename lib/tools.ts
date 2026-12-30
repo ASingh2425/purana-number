@@ -603,6 +603,11 @@ export function executeToolCall(
         }
 
         state.plan = steps;
+        // Saved deadlines follow the plan, so the calendar never shows old dates.
+        state.deadlines = state.deadlines.map((d) => {
+          const planned = steps.find((s) => s.accountId === d.accountId);
+          return planned ? { ...d, title: planned.action, date: planned.dueDate } : d;
+        });
         if (!state.planCreatedAt) {
           state.planCreatedAt = new Date().toISOString();
         }

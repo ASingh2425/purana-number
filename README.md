@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/Next.js-App%20Router-17211C?style=flat-square&logo=next.js" alt="Next.js App Router" />
   <img src="https://img.shields.io/badge/TypeScript-Strict-0B6E5B?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript Strict" />
   <img src="https://img.shields.io/badge/Gemini-3.8--flash%20%2F%203.5--flash--lite-D99A1E?style=flat-square&logo=googlegemini&logoColor=17211C" alt="Gemini SDK" />
-  <img src="https://img.shields.io/badge/Tests-42%2F42%20Passing-0B6E5B?style=flat-square" alt="42/42 Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-43%2F43%20Passing-0B6E5B?style=flat-square" alt="43/43 Tests Passing" />
   <img src="https://img.shields.io/badge/Live%20Eval-11%2F11%20Accounts-0B6E5B?style=flat-square" alt="11/11 Accounts Discovered" />
 </p>
 
@@ -172,7 +172,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **TypeScript** | `npm run typecheck` | `0` errors (`tsc --noEmit`) |
 | **Linter** | `npm run lint` | `0` errors (`eslint`) |
-| **Unit & Guard Tests** | `npm test` | **`42/42` passed** across `tests/core.test.ts` (10), `tests/api.test.ts` (4), `tests/resilience.test.ts` (7) & `tests/honesty.test.ts` (21) |
+| **Unit & Guard Tests** | `npm test` | **`43/43` passed** across `tests/core.test.ts` (10), `tests/api.test.ts` (4), `tests/resilience.test.ts` (7) & `tests/honesty.test.ts` (22) |
 | **Production Build** | `npm run build` | Passed (`next build`, static + dynamic routes compiled) |
 
 ### Live Gemini Agent Evaluation (`npm run eval` → [eval-results.json](eval-results.json))
@@ -214,7 +214,7 @@ npm run dev
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # eslint
-npm test            # vitest run (42 unit & guard tests)
+npm test            # vitest run (43 unit & guard tests)
 npm run eval        # live Gemini eval against Meera's 60-message sample
 npm run build       # next build
 ```

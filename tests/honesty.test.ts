@@ -122,6 +122,14 @@ describe("the plan follows a failed change", () => {
     expect(state.plan[1]?.action).toBe("Visit SBI branch");
   });
 
+  it("moves saved deadlines to match the new plan", () => {
+    const { state } = play(caseWithPlan(), [
+      [["create_deadline", { accountId: "acc-sbi", title: "Update SBI by SMS", date: DUE }]],
+      [["set_plan", { steps: [step("acc-sbi", { action: "Visit SBI branch", dueDate: "2099-01-01" })] }]],
+    ]);
+    expect(state.deadlines).toMatchObject([{ title: "Visit SBI branch", date: "2099-01-01" }]);
+  });
+
   it("keeps Give up old SIM last and never earlier than a changed step", () => {
     const later = "2099-01-01";
     const merged = mergePlan(caseWithPlan().plan, [step("acc-sbi", { dueDate: later })]);
