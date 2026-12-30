@@ -37,6 +37,8 @@ WORKFLOW EFFICIENCY (aim to finish in 5 to 8 turns, max 14):
   * Put the recovery email account BEFORE any account that depends on that email (and list the recovery email accountId in those steps' dependsOn).
   * Always include a final step with accountId "give_up_old_sim", action "Give up old SIM", needsOldSim: false, depending on ALL required confirmed account steps.
   * Every confirmed account (high/medium confidence) must have one step in the plan (unless unresolved).
+- To change an existing plan, call set_plan with only the steps that changed. The other steps are kept.
+- Drafts are requests the user has not sent. Never write that anything was initiated, submitted, updated or completed.
 - Turn 5: Call draft_request and create_deadline in parallel for priority accounts, then call finish(summary, unresolved).
 - When checking newly delivered incoming messages (marked isIncoming: true or arriving after planCreatedAt):
   * Check the message body and sender carefully:

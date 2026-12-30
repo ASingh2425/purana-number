@@ -297,7 +297,7 @@ export function isGiveUpOldSimBlocked(state: CaseState): {
 export interface VerifyCheckResult {
   allowed: boolean;
   reasons: string[];
-  resultingStatus?: "verified" | "waiting" | "old_sim";
+  resultingStatus?: AccountRecord["status"];
 }
 
 const SUSPICIOUS_URL_RE =
@@ -307,12 +307,24 @@ const OTP_OR_PIN_REQUEST_RE =
 const FAILURE_INDICATION_RE =
   /\b(failed|could not be completed|unsuccessful|timed out|not received|rejected|declined|expired)\b/i;
 
+function getAllowedSenders(account: AccountRecord, state: CaseState): Set<string> {
+  const { route } = lookupRoute(account.service, account.category, state.oldSimStatus);
+  const evidenceSenders = state.messages
+    .filter((m) => account.evidenceIds.includes(m.id))
+    .map((m) => m.sender);
+  return new Set(
+    [...(route.allowedSenders || []), ...evidenceSenders].map((s) => s.toUpperCase())
+  );
+}
+
 /**
  * Code-enforced checks for verify_change:
  * - Message must arrive after planCreatedAt.
  * - Must match the service and an allowed sender.
  * - Messages containing a suspicious link, or asking for an OTP/PIN, cannot verify.
  * - Model cannot turn an account green if code rejects verification.
+ * - A failure alert only counts from an allowed sender, without a link or OTP request.
+ * - Suspicious or uncertain messages never change an account's status.
  */
 export function validateVerifyChange(
   params: {
@@ -364,16 +376,7 @@ export function validateVerifyChange(
     }
 
     // 2. Must match an allowed sender for the service
-    const route = lookupRoute(account.service, account.category, state.oldSimStatus).route;
-    const evidenceSenders = new Set(
-      state.messages
-        .filter((m) => account.evidenceIds.includes(m.id))
-        .map((m) => m.sender.toUpperCase())
-    );
-    const allowedSenders = new Set([
-      ...(route.allowedSenders || []).map((s) => s.toUpperCase()),
-      ...evidenceSenders,
-    ]);
+    const allowedSenders = getAllowedSenders(account, state);
 
     if (!allowedSenders.has(message.sender.toUpperCase())) {
       reasons.push(
@@ -425,6 +428,19 @@ export function validateVerifyChange(
   }
 
   if (params.verdict === "failed") {
+    // A spoofed "failure" must not undo a real change either.
+    if (!getAllowedSenders(account, state).has(message.sender.toUpperCase())) {
+      reasons.push(
+        `Sender '${message.sender}' is not an allowed sender for '${account.service}', so its failure alert cannot be trusted.`
+      );
+    }
+    if (SUSPICIOUS_URL_RE.test(message.body) || OTP_OR_PIN_REQUEST_RE.test(message.body)) {
+      reasons.push(
+        `Message '${message.id}' contains a suspicious link or asks for an OTP or PIN, so it is not a real failure alert.`
+      );
+    }
+    if (reasons.length > 0) return { allowed: false, reasons };
+
     return {
       allowed: true,
       reasons: [],
@@ -432,10 +448,10 @@ export function validateVerifyChange(
     };
   }
 
-  // suspicious or uncertain -> never turn green
+  // Suspicious or uncertain messages leave the account exactly as it was
   return {
     allowed: true,
     reasons: [],
-    resultingStatus: account.status === "verified" ? "verified" : "waiting",
+    resultingStatus: account.status,
   };
 }

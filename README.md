@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/Next.js-App%20Router-17211C?style=flat-square&logo=next.js" alt="Next.js App Router" />
   <img src="https://img.shields.io/badge/TypeScript-Strict-0B6E5B?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript Strict" />
   <img src="https://img.shields.io/badge/Gemini-3.8--flash%20%2F%203.5--flash--lite-D99A1E?style=flat-square&logo=googlegemini&logoColor=17211C" alt="Gemini SDK" />
-  <img src="https://img.shields.io/badge/Tests-21%2F21%20Passing-0B6E5B?style=flat-square" alt="21/21 Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-43%2F43%20Passing-0B6E5B?style=flat-square" alt="43/43 Tests Passing" />
   <img src="https://img.shields.io/badge/Live%20Eval-11%2F11%20Accounts-0B6E5B?style=flat-square" alt="11/11 Accounts Discovered" />
 </p>
 
@@ -144,6 +144,9 @@ flowchart LR
 <li>Recovery email precedes accounts that depend on it</li>
 <li><code>"Give up old SIM"</code> is always last and locked until verified</li>
 <li><code>verify_change</code> blocks pre-plan SMS, spoofed senders, URLs, &amp; OTP/PIN asks</li>
+<li>Phishing and unclear messages never change an account's status</li>
+<li>Drafts that claim a step is already done are rejected</li>
+<li><code>finish</code> sends the agent back if a deadline, draft, or plan update failed; anything still undone is stated in the summary</li>
 </ul>
 </td>
 </tr>
@@ -169,7 +172,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **TypeScript** | `npm run typecheck` | `0` errors (`tsc --noEmit`) |
 | **Linter** | `npm run lint` | `0` errors (`eslint`) |
-| **Unit & Guard Tests** | `npm test` | **`21/21` passed** across `tests/core.test.ts` (10), `tests/api.test.ts` (4) & `tests/resilience.test.ts` (7) |
+| **Unit & Guard Tests** | `npm test` | **`43/43` passed** across `tests/core.test.ts` (10), `tests/api.test.ts` (4), `tests/resilience.test.ts` (7) & `tests/honesty.test.ts` (22) |
 | **Production Build** | `npm run build` | Passed (`next build`, static + dynamic routes compiled) |
 
 ### Live Gemini Agent Evaluation (`npm run eval` → [eval-results.json](eval-results.json))
@@ -211,7 +214,7 @@ npm run dev
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # eslint
-npm test            # vitest run (21 unit & guard tests)
+npm test            # vitest run (43 unit & guard tests)
 npm run eval        # live Gemini eval against Meera's 60-message sample
 npm run build       # next build
 ```
